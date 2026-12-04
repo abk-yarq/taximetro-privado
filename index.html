@@ -398,6 +398,13 @@ function quoteText(url){
 }
 
 /* ---------- Mapa ---------- */
+const OSRM=['https://router.project-osrm.org/route/v1/driving/','https://routing.openstreetmap.de/routed-car/route/v1/driving/'];
+async function osrm(a,b,full){
+  for(const s of OSRM){
+    try{const r=await fetch(`${s}${a.lo},${a.la};${b.lo},${b.la}?overview=${full?'full&geometries=geojson':'false'}`);if(!r.ok)continue;const j=await r.json();if(j.code==='Ok'&&j.routes&&j.routes.length)return j.routes[0]}catch(e){}
+  }
+  return null;
+}
 let map=null,mk={a:null,b:null},routeLine=null,track=null,me=null;
 if(!Q){
   try{
@@ -442,10 +449,9 @@ async function route(){
   $('estmsg').textContent='Calculando ruta…';
   try{
     const a=await resolve('a'),b=await resolve('b');
-    const r=await fetch(`https://router.project-osrm.org/route/v1/driving/${a.lo},${a.la};${b.lo},${b.la}?overview=full&geometries=geojson`);
-    const j=await r.json();
-    if(j.code!=='Ok'||!j.routes||!j.routes.length)throw new Error('No hay ruta en coche entre esos puntos.');
-    const rt=j.routes[0],km=Math.round(rt.distance/100)/10,base=rt.duration/60,mins=Math.round(base*parseFloat($('traf').value));
+    const rt=await osrm(a,b,true);
+    if(!rt)throw new Error("No pude trazar la ruta en coche. Revisa tu conexión o toca el mapa.");
+    const km=Math.round(rt.distance/100)/10,base=rt.duration/60,mins=Math.round(base*parseFloat($('traf').value));
     $('km').value=km;$('min').value=mins;calc();
     if(map){if(routeLine)map.removeLayer(routeLine);routeLine=L.polyline(rt.geometry.coordinates.map(c=>[c[1],c[0]]),{color:'#8a1c38',weight:6,opacity:.85}).addTo(map);map.fitBounds(routeLine.getBounds(),{padding:[30,30]})}
     $('estmsg').textContent=`Ruta: ${km} km, unos ${Math.round(base)} min sin tráfico, ${mins} min con el tráfico elegido.`;
@@ -487,7 +493,7 @@ $('plist').addEventListener('click',e=>{
 let G=get('gps',null),watch=null,tick=null,lock=null;
 const hav=(a,b)=>{const R=6371,r=x=>x*Math.PI/180,dLa=r(b.la-a.la),dLo=r(b.lo-a.lo);const h=Math.sin(dLa/2)**2+Math.cos(r(a.la))*Math.cos(r(b.la))*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
 async function roadKm(a,b){
-  try{const r=await fetch(`https://router.project-osrm.org/route/v1/driving/${a.lo},${a.la};${b.lo},${b.la}?overview=false`);const j=await r.json();if(j.code==='Ok')return j.routes[0].distance/1000}catch(e){}
+  const rt=await osrm(a,b,false);if(rt)return rt.distance/1000;
   return hav(a,b)*1.3;
 }
 function gStatus(cls,txt){$('gmsg').innerHTML=`<span class="dot ${cls}"></span>`+esc(txt)}

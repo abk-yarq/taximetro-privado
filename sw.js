@@ -1,5 +1,5 @@
 // Guarda la app en el teléfono para que abra rápido; siempre intenta traer la versión más nueva primero.
-const CACHE = 'taximetro-v3';
+const CACHE = 'taximetro-v4';
 const SHELL = [
   './', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-180.png',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css',
