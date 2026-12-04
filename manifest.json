@@ -1,0 +1,17 @@
+{
+  "name": "Mi taxímetro privado",
+  "short_name": "Taxímetro",
+  "description": "Cotiza traslados, mide viajes con GPS y envía la cotización por WhatsApp.",
+  "lang": "es-MX",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#2e0b16",
+  "theme_color": "#4a1424",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -4,23 +4,33 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mi taxímetro privado</title>
+<meta name="theme-color" content="#4a1424">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Taxímetro">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
 /* VOICE: práctico y cálido, una herramienta de trabajo para un chofer privado
-   IDEA: el taxímetro del tablero de un coche ejecutivo, con su ticket
-   PICTURE: la pantalla del taxímetro con el total grande y el ticket desglosado
+   IDEA: el taxímetro del tablero de un coche ejecutivo, con su ticket y su mapa
+   PICTURE: la pantalla del taxímetro con el total grande, el ticket y el mapa de la ruta
    COLOUR and TYPE: tapicería vino profundo, blanco, acento verde-lima de display; Archivo + Share Tech Mono solo en dígitos
-   LAYOUT: medidor arriba a todo lo ancho, debajo tres columnas de ajustes (viaje, tarifas, costos) */
-:root{color-scheme:light dark;--bg:light-dark(#f7f4f2,#170b0f);--ink:light-dark(#1d1215,#f3ecee);--soft:light-dark(#6b5a5f,#b9a6ac);--card:light-dark(#fff,#22131a);--line:light-dark(#e4dadc,#3a2630);--wine:#4a1424;--wine2:#2e0b16;--led:#c8ff4d;--accent:light-dark(#8a1c38,#ff8fa8)}
+   LAYOUT: medidor arriba, ruta y mapa, GPS y lugares, ajustes en tres columnas, historial */
+:root{color-scheme:light dark;--bg:light-dark(#f7f4f2,#170b0f);--ink:light-dark(#1d1215,#f3ecee);--soft:light-dark(#6b5a5f,#b9a6ac);--card:light-dark(#fff,#22131a);--line:light-dark(#e4dadc,#3a2630);--wine:#4a1424;--wine2:#2e0b16;--led:#c8ff4d;--accent:light-dark(#8a1c38,#ff8fa8);--onacc:light-dark(#fff,#2a0912)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+[hidden]{display:none!important}
 .band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
 .wrap{max-width:1240px;margin:0 auto}
-.top{background:linear-gradient(160deg,var(--wine),var(--wine2));color:#fff}
+.top{background:linear-gradient(160deg,var(--wine),var(--wine2));color:#fff;padding-top:max(clamp(28px,4vw,56px),env(safe-area-inset-top))}
 h1{font-size:clamp(32px,4.6vw,48px);line-height:1.05;margin:0 0 6px;font-weight:800;text-wrap:balance}
-.lead{margin:0 0 24px;color:#e9d3da;max-width:62ch}
+.lead{margin:0 0 20px;color:#e9d3da;max-width:62ch}
 .meter{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px;align-items:stretch}
 .screen{background:#0b0607;border-radius:18px;padding:22px 24px;box-shadow:inset 0 2px 0 #ffffff14,0 18px 40px #0007;border:1px solid #ffffff1c;display:flex;flex-direction:column;justify-content:space-between;gap:14px}
 .lbl{font-size:14px;color:#c9b3ba}
@@ -30,54 +40,81 @@ h1{font-size:clamp(32px,4.6vw,48px);line-height:1.05;margin:0 0 6px;font-weight:
 .chip b{color:#fff}
 .ticket{background:#fffdf8;color:#1d1215;border-radius:6px;padding:18px 20px;box-shadow:0 18px 40px #0006}
 .ticket h2{font-size:17px;margin:0 0 8px}
-.ticket table{width:100%;border-collapse:collapse;font-size:15px}
-.ticket td{padding:5px 0;border-bottom:1px dashed #d8cfcf}
-.ticket td:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ticket table,.cvt{width:100%;border-collapse:collapse;font-size:15px}
+.ticket td,.cvt td{padding:6px 0;border-bottom:1px dashed #d8cfcf}
+.ticket td:last-child,.cvt td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.ticket td:last-child{white-space:nowrap}
 .ticket tr.sum td{border:0;font-weight:800;font-size:17px;padding-top:9px}
 .ticket tr.gain td{border:0;color:#2f6b12;font-weight:600}
 .ticket tr.gain.neg td{color:#a2182f}
 .presets{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px}
-button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
-button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button,.btn{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
 .top button{background:#ffffff14;color:#fff;border-color:#ffffff30}
 .top button:hover{background:#ffffff26}
+.top .install{background:var(--led);color:#1d1215;border-color:transparent;font-weight:600}
+.primary{background:var(--accent);color:var(--onacc);border-color:transparent;font-weight:600}
 .cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.route{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:20px;margin-bottom:20px}
+.route.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
 .box h3{margin:0 0 4px;font-size:20px}
+.box h4{margin:22px 0 4px;font-size:17px}
 .box p.h{margin:0 0 14px;color:var(--soft);font-size:14px}
 label{display:grid;grid-template-columns:minmax(0,1fr) 120px;align-items:center;gap:10px;padding:6px 0;font-size:15px}
 label small{display:block;color:var(--soft);font-size:13px;line-height:1.3}
+label.full{grid-template-columns:minmax(0,1fr);gap:4px}
 input,select{font:inherit;font-size:16px;min-height:44px;width:100%;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);text-align:right;font-variant-numeric:tabular-nums}
-select{text-align:left}
-.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px;align-items:center}
-.primary{background:var(--accent);color:#fff;border-color:transparent;font-weight:600}
-:root[data-theme=dark] .primary{color:#2a0912}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .primary{color:#2a0912}}
-.note{color:var(--soft);font-size:14px}
+select,label.full input,.prow input{text-align:left}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;align-items:center}
+.prow{display:flex;flex-wrap:wrap;gap:10px}.prow input{flex:1 1 200px;width:auto}
+.note{color:var(--soft);font-size:14px;margin:10px 0 0}
+.mapbox{position:relative;min-height:440px;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:var(--card)}
+#map{position:absolute;inset:0}
+.mapoff{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--soft);margin:0}
+.gps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;background:#0b0607;border-radius:12px;padding:16px}
+.gps b{display:block;font-family:'Share Tech Mono',monospace;color:var(--led);font-size:clamp(24px,4vw,36px);line-height:1.1;white-space:nowrap}
+.lbl2{font-size:13px;color:#c9b3ba}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#888;margin-right:6px;vertical-align:middle}
+.dot.on{background:var(--led);box-shadow:0 0 8px var(--led)}.dot.weak{background:#ffb02e}
+.plist{list-style:none;margin:14px 0 0;padding:0}
+.plist li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.plist li span{flex:1 1 160px}
+.plist button{min-height:38px;font-size:14px;padding:0 12px}
+label.sw{grid-template-columns:minmax(0,1fr) 44px;margin-bottom:6px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+label.sw input{width:24px;min-height:24px;height:24px;accent-color:var(--accent)}
+body:not(.chofer) .priv,body:not(.chofer) .onlyd{display:none}
+.hist{margin-top:20px}
+.sum3{display:flex;flex-wrap:wrap;gap:12px 28px;margin:6px 0 14px}
+.sum3 b{display:block;font-size:26px;font-variant-numeric:tabular-nums}
+.sum3 span{color:var(--soft);font-size:14px}
+.ht{width:100%;border-collapse:collapse;font-size:15px}
+.ht th{text-align:left;font-size:13px;color:var(--soft);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--line)}
+.ht td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+.ht .n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ht button{min-height:36px;font-size:14px;padding:0 10px}
 .tips{max-width:76ch}
 .tips h3{font-size:22px;margin:0 0 8px}
 .tips li{margin-bottom:6px}
-.route{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-bottom:20px}
-label.full{grid-template-columns:minmax(0,1fr)}label.full input{text-align:left}
-.gps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;background:#0b0607;border-radius:12px;padding:16px}
-.gps b{display:block;font-family:'Share Tech Mono',monospace;color:var(--led);font-size:clamp(28px,5vw,40px);line-height:1.1;white-space:nowrap}
-.lbl2{font-size:13px;color:#c9b3ba}
-.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;text-decoration:none;font-size:15px}
-button:disabled{opacity:.45;cursor:default}
-label.sw{grid-template-columns:minmax(0,1fr) 44px;margin-bottom:12px;padding-bottom:14px;border-bottom:1px solid var(--line)}
-label.sw input{width:24px;min-height:24px;height:24px;accent-color:var(--accent)}
-body:not(.chofer) .priv,body:not(.chofer) .onlyd{display:none}
-@media(max-width:900px){.cols,.route{grid-template-columns:minmax(0,1fr)}}
+.cvw{max-width:720px}
+.cvt td:first-child{color:var(--soft);padding-right:16px}
+.cvmap{margin-top:20px;border-radius:14px;overflow:hidden;border:1px solid var(--line);height:320px}
+.cvmap iframe{width:100%;height:100%;border:0}
+.leaflet-container{font:inherit}
+@media(max-width:900px){.cols,.route,.route.two{grid-template-columns:minmax(0,1fr)}.mapbox{min-height:360px}}
 @media(max-width:700px){.meter{grid-template-columns:minmax(0,1fr)}label{grid-template-columns:minmax(0,1fr) 108px}}
+@media(max-width:600px){.ht thead{display:none}.ht tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.ht td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6.5em;text-align:start}.ht td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;color:var(--soft);font-size:13px}.ht .n{text-align:start}}
 @media(prefers-reduced-motion:no-preference){.total{transition:color .3s}.total.flash{color:#fff}}
 </style>
 </head>
 <body>
+<div id="app">
 <header class="band top">
   <div class="wrap">
     <h1>Mi taxímetro privado</h1>
-    <p class="lead">Calcula el precio de cada traslado: banderazo, kilómetros, tiempo en tráfico, horario, espera y viajes largos. Abajo ves cuánto te queda limpio después de gasolina y desgaste.</p>
-    <div class="presets" id="presets"></div>
+    <p class="lead">Calcula cada traslado con banderazo, kilómetros, tráfico, horario y espera. Traza la ruta en el mapa, mide el viaje real con GPS y manda la cotización por WhatsApp con un link para tu cliente.</p>
+    <div class="presets" id="presets"><button class="install" id="install" hidden>Instalar como app</button></div>
     <div class="meter">
       <div class="screen">
         <div class="lbl">Precio al cliente (MXN)</div>
@@ -96,54 +133,70 @@ body:not(.chofer) .priv,body:not(.chofer) .onlyd{display:none}
   <div class="wrap">
     <div class="route">
       <section class="box">
-        <h3>Estimar por dirección</h3>
-        <p class="h">Busca la ruta y llena los km y minutos solo.</p>
-        <label class="full">Origen<input id="from" type="text" placeholder="Ej. Hotel Camino Real, Monterrey"></label>
-        <label class="full">Destino<input id="to" type="text" placeholder="Ej. Aeropuerto de Monterrey"></label>
+        <h3>Ruta</h3>
+        <p class="h">Escribe una dirección, elige uno de tus lugares o toca el mapa.</p>
+        <label class="full">Origen<input id="from" list="places" type="text" autocomplete="off" placeholder="Ej. Hotel Camino Real, Monterrey"></label>
+        <label class="full">Destino<input id="to" list="places" type="text" autocomplete="off" placeholder="Ej. Aeropuerto de Monterrey"></label>
+        <datalist id="places"></datalist>
         <label>Tráfico esperado
           <select id="traf"><option value="1">Ligero</option><option value="1.3" selected>Moderado</option><option value="1.6">Pesado</option></select>
         </label>
+        <label>Al tocar el mapa, poner
+          <select id="tapmode"><option value="a">Origen</option><option value="b" selected>Destino</option></select>
+        </label>
         <div class="row">
           <button class="primary" id="est">Calcular ruta</button>
-          <button id="here">Usar mi ubicación como origen</button>
+          <button id="here">Mi ubicación como origen</button>
+          <a class="btn" id="gmaps" href="https://www.google.com/maps" target="_blank" rel="noopener">Navegar con Google Maps</a>
         </div>
         <p class="note" id="estmsg" role="status"></p>
       </section>
+      <div class="mapbox"><div id="map"></div><p class="mapoff" id="mapoff" hidden>El mapa no pudo cargar aquí. Ábrelo desde el link de GitHub o la app instalada.</p></div>
+    </div>
+
+    <div class="route two">
       <section class="box">
         <h3>Taxímetro con GPS</h3>
-        <p class="h">Mide el viaje real mientras manejas. Deja la pantalla encendida.</p>
-        <div class="gps"><div><span class="lbl2">Distancia</span><b id="gkm">0.00 km</b></div><div><span class="lbl2">Tiempo</span><b id="gtime">00:00</b></div></div>
+        <p class="h">Mide el viaje real mientras manejas. El recorrido se dibuja en el mapa.</p>
+        <div class="gps">
+          <div><span class="lbl2">Distancia</span><b id="gkm">0.00 km</b></div>
+          <div><span class="lbl2">Tiempo</span><b id="gtime">00:00</b></div>
+          <div><span class="lbl2">Velocidad</span><b id="gspd">0 km/h</b></div>
+        </div>
         <div class="row">
           <button class="primary" id="gstart">Iniciar viaje</button>
           <button id="gstop" disabled>Terminar viaje</button>
         </div>
-        <p class="note" id="gmsg" role="status">Al iniciar, el teléfono pedirá permiso para usar tu ubicación.</p>
+        <p class="note" id="gmsg" role="status"><span class="dot" id="gdot"></span>Al iniciar, el teléfono pedirá permiso de ubicación. Deja la app abierta y la pantalla encendida.</p>
+      </section>
+      <section class="box">
+        <h3>Mis lugares</h3>
+        <p class="h">Hoteles, aeropuerto, hospitales que uses seguido. Aparecen al escribir origen o destino.</p>
+        <div class="prow"><input id="pname" type="text" placeholder="Nombre, ej. Hotel Fiesta Inn Centro"><button id="psave">Guardar destino actual</button></div>
+        <ul class="plist" id="plist"></ul>
       </section>
     </div>
+
     <div class="cols">
       <section class="box">
         <h3>El viaje</h3>
-        <p class="h">Lo que cambia en cada servicio.</p>
-        <label>Kilómetros <input id="km" type="number" min="0" step="0.5"></label>
+        <p class="h">Se llena solo con la ruta o el GPS; también lo puedes escribir.</p>
+        <label>Kilómetros <input id="km" type="number" min="0" step="0.1"></label>
         <label>Minutos de trayecto<small>Con tráfico, súbelos</small><input id="min" type="number" min="0" step="1"></label>
         <label>Minutos esperando<small>Al cliente, en cita, etc.</small><input id="wait" type="number" min="0" step="1"></label>
         <label>Horario
-          <select id="hor">
-            <option value="1">Normal</option>
-            <option value="pico">Hora pico</option>
-            <option value="noche">Nocturno</option>
-          </select>
+          <select id="hor"><option value="1">Normal</option><option value="pico">Hora pico</option><option value="noche">Nocturno</option></select>
         </label>
         <label>Casetas y estacionamiento<small>Se cobran tal cual</small><input id="cas" type="number" min="0" step="1"></label>
       </section>
 
       <section class="box">
         <h3>Mis tarifas</h3>
-        <p class="h">Las fijas tú; se guardan en este navegador.</p>
+        <p class="h">Las fijas tú; se guardan en este teléfono.</p>
         <label>Banderazo <input id="band" type="number" min="0" step="1"></label>
         <label>Por kilómetro <input id="pkm" type="number" min="0" step="0.5"></label>
         <label>Por minuto<small>Esto cubre el tráfico</small><input id="pmin" type="number" min="0" step="0.25"></label>
-        <label>Tarifa mínima <input id="mín" type="number" min="0" step="5"></label>
+        <label>Tarifa mínima <input id="tmin" type="number" min="0" step="5"></label>
         <label>Espera por minuto <input id="pwait" type="number" min="0" step="0.5"></label>
         <label>Minutos de espera gratis <input id="free" type="number" min="0" step="1"></label>
         <label>Recargo hora pico (%) <input id="xpico" type="number" min="0" step="5"></label>
@@ -156,21 +209,33 @@ body:not(.chofer) .priv,body:not(.chofer) .onlyd{display:none}
       <section class="box">
         <label class="sw"><span>Modo chofer<small>Muestra tus costos y ganancia. Apágalo antes de enseñar la pantalla a un cliente.</small></span><input id="driver" type="checkbox"></label>
         <div class="priv">
-        <h3>Mis costos</h3>
-        <p class="h">Para saber cuánto ganas de verdad.</p>
-        <label>Gasolina ($/litro) <input id="gas" type="number" min="0" step="0.1"></label>
-        <label>Rendimiento (km/litro) <input id="rend" type="number" min="1" step="0.5"></label>
-        <label>Mantenimiento y seguro ($/km)<small>Llantas, aceite, póliza…</small><input id="mant" type="number" min="0" step="0.1"></label>
-        <p class="note" id="ckm"></p>
+          <h4>Mis costos</h4>
+          <label>Gasolina ($/litro) <input id="gas" type="number" min="0" step="0.1"></label>
+          <label>Rendimiento (km/litro) <input id="rend" type="number" min="1" step="0.5"></label>
+          <label>Mantenimiento y seguro ($/km)<small>Llantas, aceite, póliza…</small><input id="mant" type="number" min="0" step="0.1"></label>
+          <p class="note" id="ckm"></p>
         </div>
+        <h4>Enviar al cliente</h4>
+        <label class="full">Nombre de tu servicio<input id="biz" type="text" placeholder="Ej. Traslados Ejecutivos Adolfo"></label>
+        <label class="full">Tu WhatsApp<small>Para que el cliente te confirme</small><input id="myw" type="tel" placeholder="10 dígitos"></label>
+        <label class="full">WhatsApp del cliente (opcional)<input id="cw" type="tel" placeholder="10 dígitos"></label>
         <div class="row">
-          <a class="btn primary" id="wa" href="#" target="_blank" rel="noopener">Enviar por WhatsApp</a>
-          <button id="copy">Copiar cotización</button>
-          <button id="reset">Volver a tarifas de ejemplo</button>
+          <a class="btn primary" id="wa" href="https://wa.me/" target="_blank" rel="noopener">Enviar por WhatsApp</a>
+          <button id="copylink">Copiar link</button>
+          <button id="save">Guardar viaje</button>
         </div>
         <p class="note" id="msg" role="status"></p>
+        <div class="row"><button id="reset">Volver a tarifas de ejemplo</button></div>
       </section>
     </div>
+
+    <section class="box hist">
+      <h3>Viajes guardados</h3>
+      <p class="h">Se guardan en este teléfono: los del GPS al terminar, las cotizaciones al enviarlas y los que guardes a mano.</p>
+      <div class="sum3" id="sum3"></div>
+      <div id="hwrap"></div>
+      <div class="row"><button id="copyall">Copiar todo para Excel</button></div>
+    </section>
   </div>
 </main>
 
@@ -178,20 +243,48 @@ body:not(.chofer) .priv,body:not(.chofer) .onlyd{display:none}
   <div class="wrap tips">
     <h3>Cómo funciona la cuenta</h3>
     <ol>
-      <li><b>Base:</b> banderazo + kilómetros × tarifa + minutos × tarifa. El cobro por minuto es lo que te paga el tráfico: si el viaje tarda el doble, cobras más sin tocar el precio por km.</li>
+      <li><b>Base:</b> banderazo + kilómetros × tarifa + minutos × tarifa. El cobro por minuto es lo que te paga el tráfico.</li>
       <li><b>Horario:</b> la base se multiplica por el recargo de hora pico o nocturno.</li>
       <li><b>Viaje largo:</b> pasando el límite de km, se suma un porcentaje de esos km extra porque regresas sin pasajero.</li>
       <li><b>Espera:</b> después de los minutos gratis, cada minuto se cobra aparte.</li>
       <li>Si el total no llega a la mínima, se cobra la mínima. Las casetas se suman al final, sin ganancia.</li>
     </ol>
-    <p class="note">Las cifras iniciales son de ejemplo para México; cámbialas por las tuyas.</p>
+    <p class="note">Las tarifas iniciales son de ejemplo para México; cámbialas por las tuyas. Mapas y rutas: © colaboradores de OpenStreetMap, OSRM.</p>
   </div>
 </section>
+</div>
 
+<div id="client" hidden>
+  <header class="band top">
+    <div class="wrap cvw">
+      <p class="lead" id="cvbiz">Traslado privado</p>
+      <h1>Cotización de tu traslado</h1>
+      <div class="screen" style="margin-top:20px">
+        <div class="lbl">Total del viaje (MXN)</div>
+        <div class="total" id="cvtotal">$0</div>
+        <div class="chips" id="cvchips"></div>
+      </div>
+    </div>
+  </header>
+  <main class="band">
+    <div class="wrap cvw">
+      <table class="cvt" id="cvt"></table>
+      <div class="cvmap" id="cvmapbox"><iframe id="cvmap" title="Mapa de la ruta" loading="lazy"></iframe></div>
+      <div class="row">
+        <a class="btn primary" id="cvok" target="_blank" rel="noopener">Confirmar por WhatsApp</a>
+        <a class="btn" id="cvg" target="_blank" rel="noopener">Ver ruta en Google Maps</a>
+      </div>
+      <p class="note" id="cvnote"></p>
+    </div>
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 {
-const DEF={km:12,min:25,wait:0,hor:'1',cas:0,band:50,pkm:14,pmin:3,'mín':150,pwait:3,free:10,xpico:20,xnoche:25,far:40,ret:50,rnd:'10',gas:24.5,rend:12,mant:1.5};
-const RATES=['band','pkm','pmin','mín','pwait','free','xpico','xnoche','far','ret','rnd','gas','rend','mant'];
+const BASE='https://abk-yarq.github.io/taximetro-privado/';
+const DEF={km:12,min:25,wait:0,hor:'1',cas:0,band:50,pkm:14,pmin:3,tmin:150,pwait:3,free:10,xpico:20,xnoche:25,far:40,ret:50,rnd:'10',gas:24.5,rend:12,mant:1.5};
+const RATES=['band','pkm','pmin','tmin','pwait','free','xpico','xnoche','far','ret','rnd','gas','rend','mant'];
 const PRESETS=[
   {n:'Hotel → aeropuerto',v:{km:22,min:40,wait:0,hor:'1',cas:0}},
   {n:'Cita médica con espera',v:{km:8,min:20,wait:60,hor:'1',cas:0}},
@@ -201,16 +294,49 @@ const PRESETS=[
 const $=id=>document.getElementById(id);
 const fmt=n=>'$'+Math.round(n).toLocaleString('es-MX');
 const fmt2=n=>'$'+n.toLocaleString('es-MX',{minimumFractionDigits:2,maximumFractionDigits:2});
-let saved={};
-try{saved=JSON.parse(localStorage.getItem('tarifas')||'{}')}catch(e){}
-function load(src){for(const k in DEF){const el=$(k);if(el)el.value=(src[k]??DEF[k])}}
-load(Object.assign({},DEF,saved));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const get=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
+const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const num=id=>Math.max(0,parseFloat($(id).value)||0);
+const ph=s=>{let d=String(s||'').replace(/\D/g,'');if(d.length===10)d='52'+d;return d};
+const when=ts=>new Date(ts).toLocaleString('es-MX',{dateStyle:'medium',timeStyle:'short'});
+const enc=o=>{const b=new TextEncoder().encode(JSON.stringify(o));let s='';b.forEach(x=>s+=String.fromCharCode(x));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+const dec=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');const bin=atob(s);return JSON.parse(new TextDecoder().decode(Uint8Array.from(bin,ch=>ch.charCodeAt(0))))};
+const gmUrl=(o,d)=>d?`https://www.google.com/maps/dir/?api=1${o?'&origin='+encodeURIComponent(o):''}&destination=${encodeURIComponent(d)}&travelmode=driving`:'https://www.google.com/maps';
 
-$('presets').innerHTML=PRESETS.map((p,i)=>`<button data-i="${i}">${p.n}</button>`).join('');
-$('presets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const v=PRESETS[b.dataset.i].v;for(const k in v)$(k).value=v[k];calc()});
+/* ---------- Vista del cliente (link con ?q=) ---------- */
+const qp=new URLSearchParams(location.search).get('q');
+let Q=null;if(qp){try{Q=dec(qp)}catch(e){Q=null}}
+if(Q){
+  $('app').hidden=true;$('client').hidden=false;
+  document.title='Cotización de traslado';
+  $('cvbiz').textContent=Q.n||'Traslado privado';
+  $('cvtotal').textContent=fmt(Q.T||0);
+  $('cvchips').innerHTML=`<span class="chip"><b>${esc(Q.k)}</b> km</span><span class="chip"><b>${esc(Q.m)}</b> min aprox.</span>`;
+  const rows=[['Origen',Q.f],['Destino',Q.t],['Distancia',Q.k+' km'],['Tiempo estimado',Q.m+' min'],Q.e?['Espera incluida',Q.e+' min']:null,Q.c?['Casetas y estacionamiento incluidos',fmt(Q.c)]:null,['Fecha de cotización',when(Q.d)]].filter(r=>r&&r[1]);
+  $('cvt').innerHTML=rows.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('');
+  const o=Q.a?Q.a.join(','):(Q.f||''),d=Q.b?Q.b.join(','):(Q.t||'');
+  if(d){$('cvmap').src=`https://maps.google.com/maps?saddr=${encodeURIComponent(o)}&daddr=${encodeURIComponent(d)}&output=embed`;$('cvg').href=gmUrl(o,d)}
+  else{$('cvmapbox').hidden=true;$('cvg').hidden=true}
+  if(Q.w)$('cvok').href=`https://wa.me/${Q.w}?text=`+encodeURIComponent(`Hola, confirmo el traslado${Q.f?' de '+Q.f:''}${Q.t?' a '+Q.t:''} por ${fmt(Q.T)} MXN.`);
+  else $('cvok').hidden=true;
+  $('cvnote').textContent='Si cambian el destino, la espera o la ruta, el precio se ajusta.';
+}
 
-let last='';
+/* ---------- Tarifas y cálculo ---------- */
+function load(src){for(const k in DEF){const el=$(k);if(el)el.value=(src[k]??DEF[k])}}
+load(Object.assign({},DEF,get('tarifas',{})));
+const prof=get('perfil',{});$('biz').value=prof.biz||'';$('myw').value=prof.myw||'';
+
+$('presets').insertAdjacentHTML('beforeend',PRESETS.map((p,i)=>`<button data-i="${i}">${p.n}</button>`).join(''));
+$('presets').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(!b)return;const v=PRESETS[b.dataset.i].v;for(const k in v)$(k).value=v[k];calc()});
+
+const P={a:null,b:null};
+const field=k=>$(k==='a'?'from':'to');
+const pt=k=>P[k]&&P[k].txt===field(k).value?P[k]:null;
+const qOf=k=>{const p=pt(k);return p?p.la.toFixed(6)+','+p.lo.toFixed(6):field(k).value.trim()};
+
+let last='',cur=null;
 function calc(){
   const km=num('km'),min=num('min'),wait=num('wait'),cas=num('cas');
   const hor=$('hor').value;
@@ -222,8 +348,8 @@ function calc(){
   const espMin=Math.max(0,wait-num('free'));
   const espera=espMin*num('pwait');
   let viaje=base+rec+regreso+espera;
-  const minima=viaje<num('mín');
-  if(minima)viaje=num('mín');
+  const minima=viaje<num('tmin');
+  if(minima)viaje=num('tmin');
   const r=parseFloat($('rnd').value)||1;
   viaje=Math.ceil(viaje/r)*r;
   const total=viaje+cas;
@@ -241,12 +367,7 @@ function calc(){
     km>0?`<span class="chip"><b>${fmt2(viaje/km)}</b> por km real</span>`:'',
     horas>0?`<span class="chip onlyd"><b>${fmt(gan/horas)}</b> limpios por hora</span>`:''
   ].join('');
-
-  const rows=[
-    ['Banderazo',num('band')],
-    [`${km.toLocaleString('es-MX')} km × ${fmt2(num('pkm'))}`,dist],
-    [`${min} min × ${fmt2(num('pmin'))}`,tiempo]
-  ];
+  const rows=[['Banderazo',num('band')],[`${km.toLocaleString('es-MX')} km × ${fmt2(num('pkm'))}`,dist],[`${min} min × ${fmt2(num('pmin'))}`,tiempo]];
   if(rec)rows.push([`Recargo ${hor==='pico'?'hora pico':'nocturno'} ${pct}%`,rec]);
   if(regreso)rows.push([`Regreso vacío (${extraKm.toLocaleString('es-MX')} km extra)`,regreso]);
   if(espera)rows.push([`Espera ${espMin} min`,espera]);
@@ -257,82 +378,224 @@ function calc(){
     +`<tr class="gain onlyd ${gan<0?'neg':''}"><td>Te queda limpio${extraKm>0?' (con regreso)':''}</td><td>${fmt(gan)}</td></tr>`;
   $('ckm').textContent=`Tu costo por km: ${fmt2(costKm)}. Este viaje te cuesta ${fmt(costo)} en ${kmCosto.toLocaleString('es-MX')} km recorridos.`;
 
-  const keep={};RATES.forEach(k=>keep[k]=$(k).value);
-  try{localStorage.setItem('tarifas',JSON.stringify(keep))}catch(e){}
-  $('wa').href='https://wa.me/?text='+encodeURIComponent(quote({total,km,min,wait,cas}));
-  return {total,km,min,wait,cas,hor};
+  const keep={};RATES.forEach(k=>keep[k]=$(k).value);put('tarifas',keep);
+  put('perfil',{biz:$('biz').value,myw:$('myw').value});
+
+  cur={km,min,wait,cas,total,gan,f:$('from').value.trim(),t:$('to').value.trim()};
+  const url=clientUrl();
+  const cw=ph($('cw').value);
+  $('wa').href=`https://wa.me/${cw}?text=`+encodeURIComponent(quoteText(url));
+  $('gmaps').href=gmUrl(qOf('a'),qOf('b'));
+  return cur;
 }
-function quote(c){
-  const f=$('from').value.trim(),d=$('to').value.trim();
-  return `Cotización de traslado privado${f?`\nOrigen: ${f}`:''}${d?`\nDestino: ${d}`:''}\nDistancia aprox.: ${Math.round(c.km*10)/10} km\nTiempo estimado: ${Math.round(c.min)} min${c.wait?`\nEspera: ${c.wait} min`:''}${c.cas?`\nIncluye casetas/estacionamiento: ${fmt(c.cas)}`:''}\nTotal: ${fmt(c.total)} MXN`;
+function clientUrl(){
+  const c=cur,a=pt('a'),b=pt('b');
+  return BASE+'?q='+enc({n:$('biz').value.trim(),w:ph($('myw').value),f:c.f,t:c.t,a:a?[+a.la.toFixed(5),+a.lo.toFixed(5)]:0,b:b?[+b.la.toFixed(5),+b.lo.toFixed(5)]:0,k:Math.round(c.km*10)/10,m:Math.round(c.min),e:c.wait,c:c.cas,T:c.total,d:Date.now()});
+}
+function quoteText(url){
+  const c=cur;
+  return `${$('biz').value.trim()||'Traslado privado'}\nCotización de tu traslado${c.f?`\nDe: ${c.f}`:''}${c.t?`\nA: ${c.t}`:''}\nDistancia: ${Math.round(c.km*10)/10} km, unos ${Math.round(c.min)} min${c.wait?`\nEspera: ${c.wait} min`:''}\nTotal: ${fmt(c.total)} MXN\nVer detalle y ruta: ${url}`;
 }
 
-/* Modo chofer */
-let drv=false;try{drv=localStorage.getItem('chofer')==='1'}catch(e){}
-$('driver').checked=drv;document.body.classList.toggle('chofer',drv);
-$('driver').addEventListener('change',e=>{document.body.classList.toggle('chofer',e.target.checked);try{localStorage.setItem('chofer',e.target.checked?'1':'0')}catch(err){}});
-
-/* Estimado por dirección (OpenStreetMap) */
-let hereCoords=null;
-async function geocode(q){
-  const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=mx&q='+encodeURIComponent(q));
+/* ---------- Mapa ---------- */
+let map=null,mk={a:null,b:null},routeLine=null,track=null,me=null;
+if(!Q){
+  try{
+    if(typeof L==='undefined')throw 0;
+    map=L.map('map',{zoomControl:true}).setView([23.6,-102.5],5);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+    map.on('click',e=>tap(e.latlng.lat,e.latlng.lng));
+    setTimeout(()=>map.invalidateSize(),300);
+  }catch(e){map=null;$('mapoff').hidden=false}
+}
+function mark(k){
+  if(!map||!P[k])return;
+  if(mk[k])map.removeLayer(mk[k]);
+  mk[k]=L.circleMarker([P[k].la,P[k].lo],{radius:10,weight:3,color:k==='a'?'#4a1424':'#1d1215',fillColor:k==='a'?'#ffffff':'#c8ff4d',fillOpacity:1}).addTo(map).bindTooltip(k==='a'?'Origen':'Destino');
+}
+async function reverse(la,lo){
+  try{const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&accept-language=es&zoom=18&lat=${la}&lon=${lo}`);const j=await r.json();return j.display_name?j.display_name.split(',').slice(0,3).join(',').trim():null}catch(e){return null}
+}
+async function setPoint(k,la,lo,label){
+  const txt=label||'Punto en el mapa';
+  P[k]={la,lo,txt};field(k).value=txt;mark(k);calc();
+  if(!label){const name=await reverse(la,lo);if(name&&P[k]&&P[k].la===la&&P[k].lo===lo){P[k].txt=name;field(k).value=name;calc()}}
+}
+async function tap(la,lo){
+  const k=$('tapmode').value;
+  await setPoint(k,la,lo);
+  if(k==='a')$('tapmode').value='b';
+  if(pt('a')&&pt('b'))route();
+}
+async function resolve(k){
+  const p=pt(k);if(p)return p;
+  const q=field(k).value.trim();
+  if(!q)throw new Error(k==='a'?'Falta el origen.':'Falta el destino.');
+  const pl=places.find(x=>x.n.toLowerCase()===q.toLowerCase());
+  if(pl){P[k]={la:pl.la,lo:pl.lo,txt:field(k).value};mark(k);return P[k]}
+  const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=mx&accept-language=es&q='+encodeURIComponent(q));
   const j=await r.json();
-  if(!j.length)throw new Error('No encontré: '+q);
-  return [parseFloat(j[0].lon),parseFloat(j[0].lat)];
+  if(!j.length)throw new Error('No encontré "'+q+'". Agrega la ciudad o toca el mapa.');
+  P[k]={la:+j[0].lat,lo:+j[0].lon,txt:field(k).value};mark(k);return P[k];
 }
-function getPos(){return new Promise((ok,no)=>{if(!navigator.geolocation)return no(new Error('Este navegador no tiene GPS'));navigator.geolocation.getCurrentPosition(p=>ok(p),no,{enableHighAccuracy:true,timeout:15000})})}
-$('here').addEventListener('click',async()=>{
-  $('estmsg').textContent='Buscando tu ubicación…';
-  try{const p=await getPos();hereCoords=[p.coords.longitude,p.coords.latitude];$('from').value='Mi ubicación';$('estmsg').textContent='Origen: tu ubicación actual.'}
-  catch(e){$('estmsg').textContent='No pude leer el GPS. Revisa el permiso de ubicación.'}
-});
-$('from').addEventListener('input',()=>{hereCoords=null});
-$('est').addEventListener('click',async()=>{
-  const f=$('from').value.trim(),d=$('to').value.trim();
-  if(!f||!d){$('estmsg').textContent='Escribe origen y destino.';return}
+async function route(){
   $('estmsg').textContent='Calculando ruta…';
   try{
-    const a=hereCoords||await geocode(f);const b=await geocode(d);
-    const r=await fetch(`https://router.project-osrm.org/route/v1/driving/${a[0]},${a[1]};${b[0]},${b[1]}?overview=false`);
+    const a=await resolve('a'),b=await resolve('b');
+    const r=await fetch(`https://router.project-osrm.org/route/v1/driving/${a.lo},${a.la};${b.lo},${b.la}?overview=full&geometries=geojson`);
     const j=await r.json();
-    if(!j.routes||!j.routes.length)throw new Error('No hay ruta en coche entre esos puntos.');
-    const km=Math.round(j.routes[0].distance/100)/10;
-    const base=j.routes[0].duration/60;
-    const min=Math.round(base*parseFloat($('traf').value));
-    $('km').value=km;$('min').value=min;calc();
-    $('estmsg').textContent=`Ruta: ${km} km, unos ${Math.round(base)} min sin tráfico, ${min} min con el tráfico elegido.`;
-  }catch(e){$('estmsg').textContent=(e.message||'No pude calcular la ruta.')+' Revisa la dirección o tu conexión.'}
+    if(j.code!=='Ok'||!j.routes||!j.routes.length)throw new Error('No hay ruta en coche entre esos puntos.');
+    const rt=j.routes[0],km=Math.round(rt.distance/100)/10,base=rt.duration/60,mins=Math.round(base*parseFloat($('traf').value));
+    $('km').value=km;$('min').value=mins;calc();
+    if(map){if(routeLine)map.removeLayer(routeLine);routeLine=L.polyline(rt.geometry.coordinates.map(c=>[c[1],c[0]]),{color:'#8a1c38',weight:6,opacity:.85}).addTo(map);map.fitBounds(routeLine.getBounds(),{padding:[30,30]})}
+    $('estmsg').textContent=`Ruta: ${km} km, unos ${Math.round(base)} min sin tráfico, ${mins} min con el tráfico elegido.`;
+  }catch(e){$('estmsg').textContent=(e&&e.message)||'No pude calcular la ruta. Revisa tu conexión.'}
+}
+$('est').addEventListener('click',route);
+const getPos=()=>new Promise((ok,no)=>{if(!navigator.geolocation)return no(new Error('sin gps'));navigator.geolocation.getCurrentPosition(ok,no,{enableHighAccuracy:true,timeout:15000})});
+$('here').addEventListener('click',async()=>{
+  $('estmsg').textContent='Buscando tu ubicación…';
+  try{const p=await getPos();await setPoint('a',p.coords.latitude,p.coords.longitude);if(map)map.setView([p.coords.latitude,p.coords.longitude],15);$('tapmode').value='b';$('estmsg').textContent='Origen: tu ubicación actual.'}
+  catch(e){$('estmsg').textContent='No pude leer el GPS. Revisa el permiso de ubicación del navegador.'}
 });
 
-/* Taxímetro con GPS */
-let watch=null,t0=0,dist=0,prev=null,tick=null,lock=null;
-const hav=(a,b)=>{const R=6371,r=x=>x*Math.PI/180,dLa=r(b.latitude-a.latitude),dLo=r(b.longitude-a.longitude);const h=Math.sin(dLa/2)**2+Math.cos(r(a.latitude))*Math.cos(r(b.latitude))*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
-function showG(){const s=Math.floor((Date.now()-t0)/1000);$('gkm').textContent=dist.toFixed(2)+' km';$('gtime').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');$('km').value=Math.round(dist*10)/10;$('min').value=Math.round(s/60);calc()}
-$('gstart').addEventListener('click',async()=>{
-  if(!navigator.geolocation){$('gmsg').textContent='Este navegador no tiene GPS.';return}
-  dist=0;prev=null;t0=Date.now();
-  $('gstart').disabled=true;$('gstop').disabled=false;$('gmsg').textContent='Esperando señal del GPS…';
-  try{if(navigator.wakeLock)lock=await navigator.wakeLock.request('screen')}catch(e){}
-  watch=navigator.geolocation.watchPosition(p=>{
-    const c=p.coords;if(c.accuracy>50)return;
-    if(prev){const d=hav(prev,c);if(d>0.01){dist+=d;prev=c}}else prev=c;
-    $('gmsg').textContent=`Midiendo… precisión ${Math.round(c.accuracy)} m`;
-  },()=>{$('gmsg').textContent='No hay permiso de ubicación. Actívalo en el navegador.';stopG()},{enableHighAccuracy:true,maximumAge:2000,timeout:20000});
-  tick=setInterval(showG,1000);
+/* ---------- Mis lugares ---------- */
+let places=get('lugares',[]);
+function renderPlaces(){
+  $('places').innerHTML=places.map(p=>`<option value="${esc(p.n)}"></option>`).join('');
+  $('plist').innerHTML=places.length?places.map((p,i)=>`<li><span>${esc(p.n)}</span><button data-a="o" data-i="${i}">Origen</button><button data-a="d" data-i="${i}">Destino</button><button data-a="x" data-i="${i}">Quitar</button></li>`).join(''):'<li><span class="note" style="margin:0">Aún no tienes lugares. Calcula una ruta o toca el mapa, escribe un nombre y guárdalo.</span></li>';
+}
+$('psave').addEventListener('click',async()=>{
+  const n=$('pname').value.trim()||$('to').value.trim();
+  let b=pt('b');
+  if(!b){try{b=await resolve('b')}catch(e){$('estmsg').textContent='Primero pon un destino (escríbelo o toca el mapa).';return}}
+  if(!n){$('pname').focus();return}
+  places=places.filter(p=>p.n.toLowerCase()!==n.toLowerCase());
+  places.unshift({n,la:b.la,lo:b.lo});put('lugares',places);renderPlaces();
+  $('pname').value='';$('estmsg').textContent=`Guardado "${n}" en tus lugares.`;
 });
-function stopG(){if(watch!==null)navigator.geolocation.clearWatch(watch);watch=null;clearInterval(tick);if(lock){lock.release().catch(()=>{});lock=null}$('gstart').disabled=false;$('gstop').disabled=true}
-$('gstop').addEventListener('click',()=>{showG();stopG();$('gmsg').textContent=`Viaje terminado: ${dist.toFixed(2)} km. El total ya está arriba.`});
+$('plist').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const p=places[b.dataset.i];if(!p)return;
+  if(b.dataset.a==='x'){places.splice(b.dataset.i,1);put('lugares',places);renderPlaces();return}
+  const k=b.dataset.a==='o'?'a':'b';
+  setPoint(k,p.la,p.lo,p.n);if(map)map.setView([p.la,p.lo],14);
+  if(pt('a')&&pt('b'))route();
+});
+['from','to'].forEach(id=>$(id).addEventListener('change',()=>{const k=id==='from'?'a':'b';const v=$(id).value.trim().toLowerCase();const p=places.find(x=>x.n.toLowerCase()===v);if(p){setPoint(k,p.la,p.lo,p.n);if(pt('a')&&pt('b'))route()}}));
 
-document.addEventListener('input',calc);
-document.addEventListener('change',calc);
-$('reset').addEventListener('click',()=>{RATES.forEach(k=>$(k).value=DEF[k]);calc();$('msg').textContent='Tarifas de ejemplo restauradas.'});
-$('copy').addEventListener('click',async()=>{
+/* ---------- Taxímetro con GPS ---------- */
+let G=get('gps',null),watch=null,tick=null,lock=null;
+const hav=(a,b)=>{const R=6371,r=x=>x*Math.PI/180,dLa=r(b.la-a.la),dLo=r(b.lo-a.lo);const h=Math.sin(dLa/2)**2+Math.cos(r(a.la))*Math.cos(r(b.la))*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+async function roadKm(a,b){
+  try{const r=await fetch(`https://router.project-osrm.org/route/v1/driving/${a.lo},${a.la};${b.lo},${b.la}?overview=false`);const j=await r.json();if(j.code==='Ok')return j.routes[0].distance/1000}catch(e){}
+  return hav(a,b)*1.3;
+}
+function gStatus(cls,txt){$('gmsg').innerHTML=`<span class="dot ${cls}"></span>`+esc(txt)}
+function drawTrack(){
+  if(!map||!G)return;
+  if(!track)track=L.polyline([],{color:'#2f6b12',weight:5}).addTo(map);
+  track.setLatLngs(G.track);
+  const lp=G.track[G.track.length-1];
+  if(lp){if(!me)me=L.circleMarker(lp,{radius:8,color:'#fff',weight:3,fillColor:'#2f6b12',fillOpacity:1}).addTo(map);else me.setLatLng(lp);map.panTo(lp)}
+}
+async function onPos(p){
+  if(!G||!G.on)return;
+  const c=p.coords,now=p.timestamp||Date.now();
+  $('gspd').textContent=(c.speed!=null&&c.speed>=0?Math.round(c.speed*3.6):0)+' km/h';
+  if(c.accuracy>40){gStatus('weak',`Señal débil (±${Math.round(c.accuracy)} m), esperando mejor precisión…`);return}
+  const q={la:c.latitude,lo:c.longitude,t:now};
+  if(!G.last){G.last=q;G.track.push([q.la,q.lo]);put('gps',G);drawTrack();gStatus('on',`Midiendo, precisión ±${Math.round(c.accuracy)} m`);return}
+  const d=hav(G.last,q),dt=(now-G.last.t)/1000;
+  if(dt<=0)return;
+  if(dt>30&&d>0.15){
+    const from=G.last;G.last=q;G.track.push([q.la,q.lo]);put('gps',G);
+    const rd=await roadKm(from,q);G.dist+=rd;put('gps',G);drawTrack();
+    gStatus('on',`Se recuperó un tramo sin señal: +${rd.toFixed(2)} km por carretera.`);return;
+  }
+  if(d*1000/dt>55)return;
+  if(d*1000<Math.max(6,c.accuracy*0.5))return;
+  G.dist+=d;G.last=q;G.track.push([q.la,q.lo]);
+  if(G.track.length>3000)G.track.splice(1,1);
+  put('gps',G);drawTrack();
+  gStatus('on',`Midiendo, precisión ±${Math.round(c.accuracy)} m`);
+}
+function showG(){
+  if(!G)return;
+  const s=Math.floor(((G.on?Date.now():G.end)-G.t0)/1000);
+  $('gkm').textContent=G.dist.toFixed(2)+' km';
+  $('gtime').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+  $('km').value=Math.round(G.dist*10)/10;$('min').value=Math.round(s/60);calc();
+}
+async function wake(){try{if(navigator.wakeLock&&document.visibilityState==='visible')lock=await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(G&&G.on&&document.visibilityState==='visible')wake()});
+function startWatch(){
+  watch=navigator.geolocation.watchPosition(onPos,err=>{gStatus('',err.code===1?'No hay permiso de ubicación. Actívalo en el navegador y vuelve a iniciar.':'El GPS no responde, sigo intentando…');if(err.code===1)stopG(false)},{enableHighAccuracy:true,maximumAge:0,timeout:30000});
+  tick=setInterval(showG,1000);wake();
+  $('gstart').disabled=true;$('gstop').disabled=false;
+}
+function stopG(saveIt){
+  if(watch!==null)navigator.geolocation.clearWatch(watch);watch=null;clearInterval(tick);
+  if(lock){lock.release().catch(()=>{});lock=null}
+  $('gstart').disabled=false;$('gstop').disabled=true;
+  if(G){G.on=false;G.end=Date.now();showG();if(saveIt)saveTrip('GPS');}
+  try{localStorage.removeItem('gps')}catch(e){}
+}
+$('gstart').addEventListener('click',()=>{
+  if(!navigator.geolocation){gStatus('','Este navegador no tiene GPS.');return}
+  G={on:true,t0:Date.now(),dist:0,last:null,track:[]};put('gps',G);
+  if(track){track.setLatLngs([])}
+  gStatus('weak','Esperando señal del GPS…');startWatch();
+});
+$('gstop').addEventListener('click',()=>{stopG(true);gStatus('',`Viaje terminado: ${G.dist.toFixed(2)} km. Quedó guardado abajo.`)});
+if(!Q&&G&&G.on){startWatch();drawTrack();gStatus('weak','Viaje en curso recuperado; sigo midiendo.')}
+
+/* ---------- Viajes guardados ---------- */
+let trips=get('viajes',[]);
+function saveTrip(src){
   const c=calc();
-  const txt=quote(c);
-  try{await navigator.clipboard.writeText(txt);$('msg').textContent='Cotización copiada. Pégala en WhatsApp o correo.'}
-  catch(e){$('msg').textContent='No se pudo copiar automáticamente. Texto: '+txt.replace(/\n/g,' · ')}
+  const prev=trips[0];
+  if(src==='Cotización'&&prev&&prev.f===c.f&&prev.t===c.t&&prev.total===c.total&&Date.now()-prev.ts<600000)return;
+  trips.unshift({ts:Date.now(),src,f:c.f,t:c.t,km:Math.round(c.km*10)/10,min:Math.round(c.min),wait:c.wait,cas:c.cas,total:c.total,gan:Math.round(c.gan)});
+  put('viajes',trips);renderTrips();
+}
+function renderTrips(){
+  const d=new Date(),m=d.getMonth(),y=d.getFullYear();
+  const mes=trips.filter(t=>{const x=new Date(t.ts);return x.getMonth()===m&&x.getFullYear()===y});
+  const s=(a,k)=>a.reduce((n,t)=>n+(t[k]||0),0);
+  $('sum3').innerHTML=`<div><b>${mes.length}</b><span>viajes este mes</span></div><div><b>${fmt(s(mes,'total'))}</b><span>cobrado este mes</span></div><div class="onlyd"><b>${fmt(s(mes,'gan'))}</b><span>te quedó limpio</span></div><div><b>${s(mes,'km').toLocaleString('es-MX',{maximumFractionDigits:1})}</b><span>km este mes</span></div>`;
+  if(!trips.length){$('hwrap').innerHTML='<p class="note">Todavía no hay viajes guardados.</p>';return}
+  $('hwrap').innerHTML=`<table class="ht"><thead><tr><th>Fecha</th><th>Ruta</th><th>Tipo</th><th class="n">Km</th><th class="n">Min</th><th class="n">Total</th><th class="n onlyd">Limpio</th><th></th></tr></thead><tbody>`+
+    trips.map((t,i)=>`<tr><td data-l="Fecha">${esc(when(t.ts))}</td><td data-l="Ruta">${esc((t.f||'—')+' → '+(t.t||'—'))}</td><td data-l="Tipo">${esc(t.src)}</td><td class="n" data-l="Km">${esc(t.km)}</td><td class="n" data-l="Min">${esc(t.min)}</td><td class="n" data-l="Total">${fmt(t.total)}</td><td class="n onlyd" data-l="Limpio">${fmt(t.gan)}</td><td data-l=""><button data-load="${i}">Cargar</button> <button data-del="${i}">Borrar</button></td></tr>`).join('')+'</tbody></table>';
+}
+$('hwrap').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.load){const t=trips[b.dataset.load];$('from').value=t.f;$('to').value=t.t;$('km').value=t.km;$('min').value=t.min;$('wait').value=t.wait;$('cas').value=t.cas;calc();window.scrollTo({top:0,behavior:'smooth'});return}
+  if(b.dataset.del){if(!b.dataset.arm){b.dataset.arm='1';b.textContent='¿Seguro?';setTimeout(()=>{if(b.isConnected){delete b.dataset.arm;b.textContent='Borrar'}},3000);return}trips.splice(b.dataset.del,1);put('viajes',trips);renderTrips()}
 });
-calc();
+async function copy(txt,okMsg){try{await navigator.clipboard.writeText(txt);$('msg').textContent=okMsg}catch(e){$('msg').textContent='No se pudo copiar automáticamente.'}}
+$('copyall').addEventListener('click',async()=>{
+  const rows=[['Fecha','Origen','Destino','Tipo','Km','Min','Espera','Casetas','Total','Limpio'],...trips.map(t=>[when(t.ts),t.f,t.t,t.src,t.km,t.min,t.wait,t.cas,t.total,t.gan])];
+  try{await navigator.clipboard.writeText(rows.map(r=>r.join('\t')).join('\n'));$('copyall').textContent='Copiado: pégalo en Excel'}catch(e){$('copyall').textContent='No se pudo copiar'}
+  setTimeout(()=>$('copyall').textContent='Copiar todo para Excel',2500);
+});
+
+/* ---------- Botones generales ---------- */
+let drv=get('chofer',false);$('driver').checked=drv;document.body.classList.toggle('chofer',drv);
+$('driver').addEventListener('change',e=>{document.body.classList.toggle('chofer',e.target.checked);put('chofer',e.target.checked)});
+$('wa').addEventListener('click',()=>{calc();saveTrip('Cotización')});
+$('copylink').addEventListener('click',()=>{calc();copy(clientUrl(),'Link copiado. Pégalo donde quieras.')});
+$('save').addEventListener('click',()=>{saveTrip('Manual');$('msg').textContent='Viaje guardado abajo.'});
+$('reset').addEventListener('click',()=>{RATES.forEach(k=>$(k).value=DEF[k]);calc();$('msg').textContent='Tarifas de ejemplo restauradas.'});
+document.addEventListener('input',e=>{if(e.target.id!=='pname')calc()});
+document.addEventListener('change',calc);
+
+/* ---------- Instalar como app ---------- */
+let deferred=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('install').hidden=false});
+$('install').addEventListener('click',async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice.catch(()=>{});deferred=null;$('install').hidden=true});
+if('serviceWorker' in navigator&&location.protocol==='https:'&&location.hostname.endsWith('github.io'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+renderPlaces();renderTrips();calc();
 }
 </script>
 </body>
