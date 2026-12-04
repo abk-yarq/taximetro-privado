@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tutorial del taxímetro</title>
+<meta name="theme-color" content="#4a1424">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+/* VOICE: paciente y claro, como un instructor al lado del chofer
+   IDEA: el manual de bolsillo que viene en la guantera del coche
+   PICTURE: tickets de ejemplo con la cuenta hecha, como recibos del taxímetro
+   COLOUR and TYPE: vino profundo, blanco, verde-lima de display; Archivo + Share Tech Mono en cifras
+   LAYOUT: portada vino, fila de capítulos, capítulos en una columna con pasos numerados y ticket de ejemplo */
+:root{color-scheme:light dark;--bg:light-dark(#f7f4f2,#170b0f);--ink:light-dark(#1d1215,#f3ecee);--soft:light-dark(#6b5a5f,#b9a6ac);--card:light-dark(#fff,#22131a);--line:light-dark(#e4dadc,#3a2630);--wine:#4a1424;--wine2:#2e0b16;--led:#c8ff4d;--accent:light-dark(#8a1c38,#ff8fa8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Archivo,system-ui,sans-serif;overflow-x:clip}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:860px;margin:0 auto}
+.top{background:linear-gradient(160deg,var(--wine),var(--wine2));color:#fff;padding-top:max(clamp(28px,4vw,56px),env(safe-area-inset-top))}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 10px;text-wrap:balance}
+.top p{color:#e9d3da;margin:0 0 18px;max-width:60ch}
+.back{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;background:var(--led);color:#1d1215;font-weight:600;text-decoration:none}
+nav{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line)}
+.scroll{overflow-x:auto;display:flex;gap:6px;padding:10px max(5vw,16px);max-width:100%}
+.scroll a{flex:none;color:var(--ink);text-decoration:none;font-size:15px;padding:8px 12px;border-radius:999px;border:1px solid var(--line);white-space:nowrap}
+.scroll a:focus-visible,.back:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+section.ch{padding-block:34px;border-bottom:1px solid var(--line)}
+h2{font-size:clamp(24px,3.4vw,32px);line-height:1.15;margin:0 0 6px}
+.why{color:var(--soft);margin:0 0 16px}
+ol.steps{padding-left:0;list-style:none;counter-reset:s;margin:0}
+ol.steps li{counter-increment:s;position:relative;padding:4px 0 12px 48px}
+ol.steps li::before{content:counter(s);position:absolute;left:0;top:2px;width:34px;height:34px;border-radius:50%;background:var(--wine);color:#fff;display:grid;place-items:center;font-weight:700;font-size:15px}
+.ex{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--accent);border-radius:10px;padding:16px 18px;margin-top:10px}
+.ex h3{margin:0 0 6px;font-size:18px}
+.ticket{background:#fffdf8;color:#1d1215;border-radius:6px;padding:14px 18px;margin-top:12px;box-shadow:0 8px 24px #0002;max-width:460px}
+.ticket table{width:100%;border-collapse:collapse;font-size:16px}
+.ticket td{padding:5px 0;border-bottom:1px dashed #d8cfcf}
+.ticket td:last-child{text-align:right;white-space:nowrap;font-family:'Share Tech Mono',monospace}
+.ticket tr.sum td{border:0;font-weight:800;font-size:18px}
+.ticket tr.gain td{border:0;color:#2f6b12;font-weight:600}
+.tip{background:light-dark(#f1fadf,#1f2a12);border-radius:10px;padding:12px 16px;margin-top:12px;font-size:16px}
+b.k{font-weight:700;color:var(--accent)}
+.msg{white-space:pre-line;background:light-dark(#e7f7dc,#14301c);border-radius:12px 12px 12px 2px;padding:12px 16px;max-width:420px;font-size:15px;margin-top:10px}
+footer{color:var(--soft);font-size:14px}
+</style>
+</head>
+<body>
+<header class="band top">
+  <div class="wrap">
+    <h1>Tutorial del taxímetro</h1>
+    <p>Cada función explicada paso a paso, con un ejemplo hecho. Los números de ejemplo usan las tarifas que trae la app de inicio: banderazo $50, $14 por km, $3 por minuto, mínima $150 y redondeo a $10.</p>
+    <a class="back" href="./">Volver al taxímetro</a>
+  </div>
+</header>
+<nav><div class="scroll">
+  <a href="#instalar">1. Instalar</a><a href="#tarifas">2. Tarifas</a><a href="#costos">3. Costos</a><a href="#ruta">4. Cotizar ruta</a><a href="#mapa">5. Mapa</a><a href="#lugares">6. Lugares</a><a href="#gps">7. GPS</a><a href="#whatsapp">8. WhatsApp</a><a href="#historial">9. Historial</a><a href="#ejemplos">10. Ejemplos</a>
+</div></nav>
+
+<main class="band" style="padding-top:0">
+<div class="wrap">
+
+<section class="ch" id="instalar">
+  <h2>1. Instalar la app con su logo</h2>
+  <p class="why">Para abrirla desde la pantalla de inicio como cualquier app, sin escribir el link.</p>
+  <ol class="steps">
+    <li>Abre <b>abk-yarq.github.io/taximetro-privado</b> en el teléfono.</li>
+    <li><b>Android (Chrome):</b> aprieta el botón verde <b class="k">Instalar como app</b>. Si no sale, toca el menú ⋮ y elige <b>Instalar app</b> o <b>Agregar a pantalla principal</b>.</li>
+    <li><b>iPhone (Safari):</b> toca el botón Compartir (cuadro con flecha hacia arriba), baja y elige <b>Agregar a inicio</b>, luego <b>Agregar</b>.</li>
+    <li>Busca en tu pantalla el ícono vino con la pantallita verde <b>$km</b>. Desde ahí ábrela siempre.</li>
+  </ol>
+  <div class="tip">Si un día ves algo raro, cierra la app por completo y ábrela otra vez: así baja la versión más nueva.</div>
+</section>
+
+<section class="ch" id="tarifas">
+  <h2>2. Poner tus tarifas</h2>
+  <p class="why">Es tu lista de precios. Se queda guardada en el teléfono.</p>
+  <ol class="steps">
+    <li>Baja hasta la caja <b>Mis tarifas</b>.</li>
+    <li><b>Banderazo:</b> lo que cobras solo por subir al cliente.</li>
+    <li><b>Por kilómetro</b> y <b>por minuto:</b> el minuto es lo que te paga el tráfico.</li>
+    <li><b>Tarifa mínima:</b> ningún viaje cobra menos que esto.</li>
+    <li><b>Espera por minuto</b> y <b>minutos gratis:</b> para citas médicas, juntas o compras.</li>
+    <li><b>Recargo hora pico</b> y <b>nocturno</b> (en %): se suman cuando eliges ese horario en <b>El viaje</b>.</li>
+    <li><b>Viaje largo desde</b> y <b>regreso vacío:</b> pasando esos km, cobras una parte de tu regreso sin pasajero.</li>
+    <li>Cambia cualquier número y el precio de arriba se actualiza al instante.</li>
+  </ol>
+  <div class="ex"><h3>Ejemplo: la misma ruta de noche</h3>
+    Hotel al aeropuerto, 22 km y 40 min, horario <b>Nocturno</b> con recargo de 25%:
+    <div class="ticket"><table>
+      <tr><td>Banderazo</td><td>$50.00</td></tr>
+      <tr><td>22 km × $14</td><td>$308.00</td></tr>
+      <tr><td>40 min × $3</td><td>$120.00</td></tr>
+      <tr><td>Recargo nocturno 25%</td><td>$119.50</td></tr>
+      <tr class="sum"><td>Total (redondeado)</td><td>$600</td></tr>
+    </table></div>
+    De día, el mismo viaje sale en $480.
+  </div>
+</section>
+
+<section class="ch" id="costos">
+  <h2>3. Tus costos y el modo chofer</h2>
+  <p class="why">Para saber cuánto te queda limpio de cada viaje, sin que el cliente lo vea.</p>
+  <ol class="steps">
+    <li>En la tercera caja prende <b class="k">Modo chofer</b>.</li>
+    <li>Escribe el precio de la gasolina por litro, cuántos km rinde tu coche por litro y un estimado de mantenimiento y seguro por km.</li>
+    <li>En el ticket aparece <b>Te queda limpio</b>, y arriba cuánto ganas por hora.</li>
+    <li><b>Antes de enseñar la pantalla a un cliente o a un hotelero, apaga el modo chofer.</b></li>
+  </ol>
+  <div class="ex"><h3>Ejemplo</h3>
+    Gasolina $24.50, rinde 12 km/l y $1.50 de mantenimiento: te cuesta <b>$3.54 por km</b>. En el viaje de 22 km al aeropuerto gastas unos $78. Si cobras $480, te quedan unos <b>$402</b> limpios.
+  </div>
+</section>
+
+<section class="ch" id="ruta">
+  <h2>4. Cotizar por dirección</h2>
+  <p class="why">Cuando el hotel te llama y pregunta "¿cuánto sale?".</p>
+  <ol class="steps">
+    <li>En <b>Ruta</b>, escribe el <b>Origen</b>, por ejemplo "Hotel Fiesta Inn Centro, Monterrey". Pon siempre la ciudad.</li>
+    <li>Escribe el <b>Destino</b>, por ejemplo "Aeropuerto de Monterrey".</li>
+    <li>Elige el <b>Tráfico esperado</b>: ligero, moderado o pesado.</li>
+    <li>Aprieta <b class="k">Calcular ruta</b>. Se dibuja la ruta en el mapa y se llenan solos los km y minutos.</li>
+    <li>Si vas a salir de donde estás, aprieta <b>Mi ubicación como origen</b>.</li>
+    <li>Para que te guíe, aprieta <b>Navegar con Google Maps</b>.</li>
+  </ol>
+  <div class="tip">Si no encuentra una dirección, agrega la colonia y la ciudad, o pon el punto tocando el mapa.</div>
+</section>
+
+<section class="ch" id="mapa">
+  <h2>5. Usar el mapa</h2>
+  <p class="why">Para poner puntos exactos cuando la dirección no aparece.</p>
+  <ol class="steps">
+    <li>Acerca el mapa con dos dedos hasta ver la calle.</li>
+    <li>En <b>Al tocar el mapa, poner</b> elige <b>Origen</b> y toca el lugar. Sale un punto blanco.</li>
+    <li>La opción cambia sola a <b>Destino</b>: toca el destino y sale un punto verde.</li>
+    <li>Con los dos puntos, la ruta se calcula sola.</li>
+  </ol>
+</section>
+
+<section class="ch" id="lugares">
+  <h2>6. Guardar tus lugares frecuentes</h2>
+  <p class="why">Hoteles, aeropuerto, hospitales: los escoges en un toque, sin escribir la dirección.</p>
+  <ol class="steps">
+    <li>Pon el lugar como <b>Destino</b> (escrito o tocando el mapa).</li>
+    <li>En <b>Mis lugares</b> escribe un nombre corto, por ejemplo "Hospital San José".</li>
+    <li>Aprieta <b class="k">Guardar destino actual</b>.</li>
+    <li>Después, en la lista, toca <b>Origen</b> o <b>Destino</b> junto al lugar. También aparece cuando empiezas a escribir su nombre.</li>
+    <li>Para borrarlo, toca <b>Quitar</b>.</li>
+  </ol>
+</section>
+
+<section class="ch" id="gps">
+  <h2>7. Medir el viaje con GPS</h2>
+  <p class="why">Para cobrar lo que de verdad se recorrió, como un taxímetro.</p>
+  <ol class="steps">
+    <li>Pon el teléfono en un soporte, con la app abierta.</li>
+    <li>Cuando suba el cliente, aprieta <b class="k">Iniciar viaje</b>. La primera vez, acepta el permiso de ubicación.</li>
+    <li>Espera el punto verde: significa buena señal. Naranja es señal débil.</li>
+    <li>Maneja normal. Verás los km, el tiempo, la velocidad y tu recorrido en verde en el mapa. El precio sube solo.</li>
+    <li>Si hubo espera, escríbela en <b>Minutos esperando</b>.</li>
+    <li>Al llegar, aprieta <b>Terminar viaje</b>. Queda guardado en el historial.</li>
+  </ol>
+  <div class="tip">No bloquees la pantalla durante el viaje: con la pantalla apagada el teléfono deja de mandar la ubicación. Si se cerró la app, ábrela y sigue midiendo desde donde iba.</div>
+</section>
+
+<section class="ch" id="whatsapp">
+  <h2>8. Mandar la cotización por WhatsApp</h2>
+  <p class="why">El cliente recibe un link con su precio, la ruta y un botón para confirmarte.</p>
+  <ol class="steps">
+    <li>Solo la primera vez: llena <b>Nombre de tu servicio</b> y <b>Tu WhatsApp</b> (10 dígitos).</li>
+    <li>Cotiza el viaje (por dirección o con los botones de ejemplo).</li>
+    <li>Si tienes el número del cliente, escríbelo en <b>WhatsApp del cliente</b>. Si no, después eliges el contacto en WhatsApp.</li>
+    <li>Aprieta <b class="k">Enviar por WhatsApp</b> y luego enviar en WhatsApp.</li>
+    <li>Si lo quieres pegar en otro lado (correo, mensaje), usa <b>Copiar link</b>.</li>
+  </ol>
+  <div class="ex"><h3>Así le llega al cliente</h3>
+    <div class="msg">Traslados Ejecutivos
+Cotización de tu traslado
+De: Hotel Fiesta Inn Centro
+A: Aeropuerto de Monterrey
+Distancia: 22 km, unos 40 min
+Total: $480 MXN
+Ver detalle y ruta: https://abk-yarq.github.io/taximetro-privado/?q=…</div>
+    Al abrir el link ve el total grande, la ruta en un mapa de Google y el botón <b>Confirmar por WhatsApp</b>, que te escribe a ti. No ve tus tarifas ni tus costos.
+  </div>
+</section>
+
+<section class="ch" id="historial">
+  <h2>9. Historial y respaldo en Excel</h2>
+  <p class="why">Para llevar la cuenta del mes.</p>
+  <ol class="steps">
+    <li>Al final de la app está <b>Viajes guardados</b>. Se guardan solos los viajes de GPS y las cotizaciones enviadas. Para guardar uno a mano, aprieta <b>Guardar viaje</b>.</li>
+    <li>Arriba ves cuántos viajes llevas este mes, cuánto cobraste y los km. Con el modo chofer, también cuánto te quedó limpio.</li>
+    <li><b>Cargar</b> vuelve a poner ese viaje en el taxímetro para cotizarlo otra vez.</li>
+    <li><b>Borrar</b> pide confirmación con un segundo toque.</li>
+    <li>Una vez por semana, aprieta <b class="k">Copiar todo para Excel</b> y pégalo en una hoja de Excel o Google Sheets, o mándatelo por WhatsApp. Ese es tu respaldo: los datos viven solo en este teléfono.</li>
+  </ol>
+</section>
+
+<section class="ch" id="ejemplos">
+  <h2>10. Ejemplos completos</h2>
+  <p class="why">Los cuatro botones de arriba de la app cargan estos viajes. Con las tarifas de inicio salen así:</p>
+  <div class="ex"><h3>Hotel → aeropuerto</h3>
+    <div class="ticket"><table>
+      <tr><td>Banderazo</td><td>$50.00</td></tr><tr><td>22 km × $14</td><td>$308.00</td></tr><tr><td>40 min × $3</td><td>$120.00</td></tr>
+      <tr class="sum"><td>Total</td><td>$480</td></tr><tr class="gain"><td>Te queda limpio</td><td>$402</td></tr>
+    </table></div></div>
+  <div class="ex"><h3>Cita médica con 60 min de espera</h3>
+    <div class="ticket"><table>
+      <tr><td>Banderazo</td><td>$50.00</td></tr><tr><td>8 km × $14</td><td>$112.00</td></tr><tr><td>20 min × $3</td><td>$60.00</td></tr><tr><td>Espera 50 min (10 gratis)</td><td>$150.00</td></tr>
+      <tr class="sum"><td>Total</td><td>$380</td></tr><tr class="gain"><td>Te queda limpio</td><td>$352</td></tr>
+    </table></div></div>
+  <div class="ex"><h3>Ejecutivo en hora pico</h3>
+    <div class="ticket"><table>
+      <tr><td>Banderazo</td><td>$50.00</td></tr><tr><td>15 km × $14</td><td>$210.00</td></tr><tr><td>50 min × $3</td><td>$150.00</td></tr><tr><td>Recargo hora pico 20%</td><td>$82.00</td></tr>
+      <tr class="sum"><td>Total</td><td>$500</td></tr><tr class="gain"><td>Te queda limpio</td><td>$447</td></tr>
+    </table></div></div>
+  <div class="ex"><h3>Viaje a otra ciudad, 120 km</h3>
+    <div class="ticket"><table>
+      <tr><td>Banderazo</td><td>$50.00</td></tr><tr><td>120 km × $14</td><td>$1,680.00</td></tr><tr><td>100 min × $3</td><td>$300.00</td></tr><tr><td>Regreso vacío (80 km extra, 50%)</td><td>$560.00</td></tr><tr><td>Casetas</td><td>$180.00</td></tr>
+      <tr class="sum"><td>Total</td><td>$2,770</td></tr><tr class="gain"><td>Te queda limpio (con regreso)</td><td>$1,740</td></tr>
+    </table></div>
+    Las casetas se cobran tal cual y no cuentan como ganancia. En la ganancia ya se restan los 240 km de ida y vuelta.
+  </div>
+</section>
+
+<footer class="band" style="padding-inline:0">Las tarifas de ejemplo son orientativas para México. Ajústalas a tu ciudad y a lo que cobra tu competencia.</footer>
+</div>
+</main>
+</body>
+</html>

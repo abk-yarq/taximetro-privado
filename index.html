@@ -53,6 +53,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
 button:disabled{opacity:.45;cursor:default}
 .top button{background:#ffffff14;color:#fff;border-color:#ffffff30}
 .top button:hover{background:#ffffff26}
+.top .tut{background:#ffffff14;color:#fff;border-color:#ffffff30}
 .top .install{background:var(--led);color:#1d1215;border-color:transparent;font-weight:600}
 .primary{background:var(--accent);color:var(--onacc);border-color:transparent;font-weight:600}
 .cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
@@ -114,7 +115,7 @@ body:not(.chofer) .priv,body:not(.chofer) .onlyd{display:none}
   <div class="wrap">
     <h1>Mi taxímetro privado</h1>
     <p class="lead">Calcula cada traslado con banderazo, kilómetros, tráfico, horario y espera. Traza la ruta en el mapa, mide el viaje real con GPS y manda la cotización por WhatsApp con un link para tu cliente.</p>
-    <div class="presets" id="presets"><button class="install" id="install" hidden>Instalar como app</button></div>
+    <div class="presets" id="presets"><button class="install" id="install" hidden>Instalar como app</button><a class="btn tut" href="tutorial.html">Tutorial paso a paso</a></div>
     <div class="meter">
       <div class="screen">
         <div class="lbl">Precio al cliente (MXN)</div>
